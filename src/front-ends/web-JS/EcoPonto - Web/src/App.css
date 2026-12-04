@@ -19,8 +19,6 @@
   font-family: 'Inter', sans-serif;
 }
 
-/* MENU LATERAL */
-
 .eco-sidebar {
   width: 255px;
   min-width: 255px;
@@ -297,8 +295,6 @@
   display: none;
 }
 
-/* CONTEÚDO */
-
 .eco-content {
   max-width: 1600px;
   margin: 0 auto;
@@ -344,8 +340,6 @@
   font-size: 11px;
   outline: none;
 }
-
-/* INDICADORES */
 
 .eco-kpi-grid {
   display: grid;
@@ -640,8 +634,6 @@
 .status-orange { background: #e6a14e; }
 .status-gray { background: #c9d4cd; }
 
-/* TABELA E ATIVIDADES */
-
 .eco-bottom-grid {
   display: grid;
   grid-template-columns: 1.7fr 1fr;
@@ -792,8 +784,6 @@
 .eco-footer b {
   color: #399665;
 }
-
-/* RESPONSIVIDADE */
 
 @media (max-width: 1150px) {
   .eco-content {
@@ -1023,10 +1013,6 @@
   white-space: normal;
   overflow: visible;
 }
-
-/* =================================
-   TELA MAPA DE DENÚNCIAS
-================================= */
 
 .eco-map-page {
   padding: 32px 38px;
@@ -1442,9 +1428,6 @@
   }
 }
 
-
-/* CORREÇÃO DA VISUALIZAÇÃO DO MAPA */
-
 .eco-map-canvas {
   height: 460px;
   min-height: 460px;
@@ -1543,11 +1526,6 @@
     min-height: 380px;
   }
 }
-
-
-/* ==========================================
-   MAPA DE DENÚNCIAS - VISUAL DE REFERÊNCIA
-========================================== */
 
 .eco-map-page {
   padding: 26px 38px;
@@ -1970,9 +1948,6 @@
   }
 }
 
-
-/* AJUSTE FINAL: APROVEITAR ESPAÇO À ESQUERDA DO MAPA */
-
 .eco-map-page {
   width: 100% !important;
   max-width: none !important;
@@ -2046,10 +2021,6 @@
 .eco-map-layout {
   grid-template-columns: minmax(0, 2fr) minmax(220px, 0.8fr) !important;
 }
-
-/* =====================================
-   LISTA DE DENÚNCIAS
-===================================== */
 
 .eco-list-page {
   width: 100%;
@@ -2494,8 +2465,6 @@
   }
 }
 
-
-/* CORREÇÃO DE LARGURA E RESPONSIVIDADE DA LISTA DE DENÚNCIAS */
 .eco-list-page,
 .eco-list-page *,
 .eco-list-page *::before,
@@ -2601,8 +2570,6 @@
     flex-wrap: wrap;
   }
 }
-
-/* GESTÃO DE EQUIPES */
 
 .eco-teams-page { padding-top: 27px; }
 
@@ -2980,8 +2947,6 @@
   font-size: 12px;
 }
 
-/* MODAL DE NOVA EQUIPE */
-
 .eco-team-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -3076,8 +3041,6 @@
   line-height: 1.5;
 }
 
-/* RESPONSIVIDADE */
-
 @media (max-width: 1100px) {
   .eco-teams-layout {
     grid-template-columns: minmax(0, 1fr) 235px;
@@ -3151,17 +3114,12 @@
   }
 }
 
-
-/* AJUSTE DE ESPAÇAMENTO — GESTÃO DE EQUIPES */
-
-/* Melhor distribuição entre os cards e o painel lateral */
 .eco-teams-layout {
   grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr);
   gap: 18px;
   align-items: start;
 }
 
-/* Cards com espaçamento mais equilibrado */
 .eco-team-grid {
   gap: 16px;
   align-content: start;
@@ -3172,7 +3130,6 @@
   padding: 17px 15px 14px;
 }
 
-/* Painel direito sem altura forçada */
 .eco-team-details {
   align-self: start;
   height: fit-content;
@@ -3181,7 +3138,6 @@
   justify-content: flex-start;
 }
 
-/* Membros mais próximos uns dos outros */
 .eco-team-members {
   display: flex;
   flex-direction: column;
@@ -3194,7 +3150,6 @@
   margin: 0;
 }
 
-/* Melhor aproveitamento do espaço da atividade */
 .eco-team-last-activity {
   padding: 15px 0;
   margin-top: 0;
@@ -3204,7 +3159,6 @@
   line-height: 1.6;
 }
 
-/* Botão visível logo após a atividade */
 .eco-team-assign {
   flex-shrink: 0;
   margin-top: 5px;
@@ -3288,4 +3242,45 @@
 .eco-team-assign {
   margin-top: 5px !important;
   min-height: 35px !important;
+}
+
+
+/* Correção do perfil do administrador na barra superior */
+.eco-profile {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.eco-profile .eco-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.eco-profile-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.eco-profile-info strong {
+  color: #263c30;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.eco-profile-info span {
+  color: #87938c;
+  font-size: 10px;
+  line-height: 1.3;
 }
