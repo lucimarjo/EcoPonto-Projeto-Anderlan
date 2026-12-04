@@ -74,6 +74,7 @@ dará continuidade.
 -   Android Studio
 -   Jetpack Compose
 -   Material 3
+-   OpenStreetMap com osmdroid
 -   Gradle com Kotlin DSL
 
 ## Escopo desta versão
@@ -81,15 +82,19 @@ dará continuidade.
 Esta entrega corresponde ao Front-End Android. As telas utilizam dados
 demonstrativos mantidos em memória. Nesta versão:
 
--   Os pontos de coleta e as denúncias exibidos são fictícios.
--   O mapa é ilustrativo e não consulta serviços de mapas nem
-    localização GPS.
+-   Os pontos de coleta e as denúncias exibidos nas listas ainda são fictícios.
+-   A tela de mapa utiliza o OpenStreetMap e permite navegar pelo mapa real.
+-   A localização do dispositivo é solicitada somente quando o usuário toca
+    no botão de localização; a permissão é opcional.
+-   Os pontos demonstrativos não aparecem como marcadores geográficos porque
+    ainda não possuem latitude e longitude reais cadastradas.
+-   A rota externa só é habilitada para pontos que tenham coordenadas válidas.
 -   As preferências e ações de perfil são demonstrativas.
--   Não há integração com API, banco de dados ou serviço de
-    autenticação.
 
-Essas integrações podem ser desenvolvidas em etapas posteriores,
-conforme o escopo geral do projeto.
+A integração dos Ecopontos com o backend ainda precisa fornecer latitude e
+longitude para que os marcadores e as rotas representem locais reais. Não use
+coordenadas ilustrativas (como posições X/Y de um desenho) como latitude e
+longitude geográficas.
 
 ## Como abrir e executar
 
@@ -100,9 +105,3 @@ conforme o escopo geral do projeto.
 4.  Aguarde a sincronização do Gradle.
 5.  Selecione a configuração de execução `app`.
 6.  Execute em um emulador ou dispositivo Android compatível.
-
-## Observação
-
-Antes da entrega, confira se o projeto abre e compila no ambiente
-utilizado pela equipe e se os comentários e informações deste README
-continuam correspondendo à versão final do código.

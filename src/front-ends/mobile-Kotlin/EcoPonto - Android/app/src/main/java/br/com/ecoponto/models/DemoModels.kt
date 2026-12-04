@@ -24,7 +24,10 @@ data class DemoPoint(
     val hours: String,
     // category armazena o valor do campo category no modelo.
     // Categoria usada para classificar e filtrar o ponto.
-    val category: String
+    val category: String,
+    // Coordenadas geográficas reais do ponto; permanecem nulas enquanto o backend não fornecer esses dados.
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )
 
 // Classe de dados que representa uma denúncia e suas informações de acompanhamento.

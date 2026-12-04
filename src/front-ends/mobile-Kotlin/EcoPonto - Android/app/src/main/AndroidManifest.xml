@@ -2,6 +2,12 @@
 <!-- Arquivo que declara informações essenciais para o Android reconhecer e iniciar o aplicativo. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Acesso à internet para carregar os mapas do OpenStreetMap. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Permissões solicitadas em tempo de execução para centralizar o mapa na localização do usuário. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <!-- Configura nome, ícones, tema e opções gerais do aplicativo. -->
     <application
         android:allowBackup="false"
