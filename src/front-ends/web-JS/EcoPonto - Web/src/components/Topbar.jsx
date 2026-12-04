@@ -19,7 +19,15 @@ function Topbar({
   setPesquisa,
   menuAberto,
   setMenuAberto,
+  usuario,
 }) {
+  const iniciais = (usuario?.nome || "AD")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join("");
+
   return (
     <header className="eco-topbar">
       <button
@@ -57,9 +65,9 @@ function Topbar({
         </button>
 
         <div className="eco-top-profile">
-          <div className="eco-avatar">AD</div>
+          <div className="eco-avatar">{iniciais}</div>
           <div>
-            <strong>Administrador</strong>
+            <strong>{usuario?.nome || "Administrador"}</strong>
             <span>Admin</span>
           </div>
         </div>

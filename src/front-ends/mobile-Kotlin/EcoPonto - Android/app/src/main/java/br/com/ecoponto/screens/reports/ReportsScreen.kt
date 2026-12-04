@@ -127,7 +127,7 @@ fun ReportsPage(reports: List<DemoReport>, onCreate: () -> Unit, onSelectReport:
             }
         }
         item {
-            Text("Demonstração visual: as denúncias ficam apenas na memória enquanto o aplicativo está aberto.", color = TextSecondary, fontSize = 9.sp, lineHeight = 14.sp)
+            Text("As denúncias exibidas aqui são as registradas na sua conta.", color = TextSecondary, fontSize = 9.sp, lineHeight = 14.sp)
         }
     }
 }
@@ -171,7 +171,7 @@ fun CreateReportDialog(
                 modifier = Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Descreva o problema encontrado. Os dados serão usados apenas nesta demonstração.", color = TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Descreva o problema encontrado. Ela será enviada à equipe responsável.", color = TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it; error = null },
@@ -223,7 +223,7 @@ fun CreateReportDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = BrightGreen),
                 shape = RoundedCornerShape(10.dp)
-            ) { Text("Adicionar", color = Color.White) }
+            ) { Text("Enviar", color = Color.White) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = TextSecondary) } },
         containerColor = CardDark,
@@ -252,7 +252,7 @@ fun ReportDetailsDialog(report: DemoReport, onDismiss: () -> Unit) {
                 DetailLine("Local", report.address)
                 DetailLine("Data", report.date)
                 Text("Histórico de atualizações", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text("• Denúncia registrada (demonstração)\n• Status atual: ${report.status}", color = TextSecondary, fontSize = 10.sp, lineHeight = 17.sp)
+                Text("• Denúncia registrada\n• Status atual: ${report.status}", color = TextSecondary, fontSize = 10.sp, lineHeight = 17.sp)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar", color = BrightGreen) } },

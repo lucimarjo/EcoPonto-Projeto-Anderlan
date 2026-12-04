@@ -1,5 +1,7 @@
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+
+import { useDenuncias } from "../hooks/useDenuncias";
 
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
@@ -12,57 +14,29 @@ import TeamsPage from "../components/TeamsPage";
 
 import "../App.css";
 
-const denuncias = [
-  {
-    id: "DEN-001",
-    local: "Centro — Rua Principal",
-    categoria: "Descarte irregular",
-    data: "06/11/2026",
-    status: "Nova",
-  },
-  {
-    id: "DEN-002",
-    local: "Bairro São José",
-    categoria: "Acúmulo de lixo",
-    data: "05/11/2026",
-    status: "Em análise",
-  },
-  {
-    id: "DEN-003",
-    local: "Praça da Matriz",
-    categoria: "Entulho",
-    data: "05/11/2026",
-    status: "Resolvida",
-  },
-  {
-    id: "DEN-004",
-    local: "Rua das Flores",
-    categoria: "Descarte irregular",
-    data: "04/11/2026",
-    status: "Em análise",
-  },
-];
+const DIAS_PERIODO = {
+  "Últimos 7 dias": 7,
+  "Últimos 30 dias": 30,
+  "Últimos 90 dias": 90,
+};
 
-const atividades = [
-  {
-    icon: "✓",
-    titulo: "Denúncia resolvida",
-    descricao: "DEN-003 foi marcada como resolvida.",
-    tempo: "Há 15 minutos",
-  },
-  {
-    icon: "＋",
-    titulo: "Nova denúncia recebida",
-    descricao: "Uma nova ocorrência foi registrada.",
-    tempo: "Há 42 minutos",
-  },
-  {
-    icon: "↻",
-    titulo: "Denúncia em análise",
-    descricao: "DEN-002 está sendo analisada.",
-    tempo: "Há 1 hora",
-  },
-];
+const DIA_MS = 86400000;
+
+function variacao(atual, anterior) {
+  if (anterior === 0) return atual === 0 ? "—" : "novo";
+  const pct = ((atual - anterior) / anterior) * 100;
+  return `${pct >= 0 ? "↑" : "↓"} ${Math.abs(pct).toFixed(1).replace(".", ",")}%`;
+}
+
+function tempoRelativo(iso) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  if (min < 1) return "Agora mesmo";
+  if (min < 60) return `Há ${min} minuto${min > 1 ? "s" : ""}`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `Há ${h} hora${h > 1 ? "s" : ""}`;
+  const d = Math.round(h / 24);
+  return `Há ${d} dia${d > 1 ? "s" : ""}`;
+}
 
 function Icon({ name }) {
   const icons = {
@@ -76,13 +50,77 @@ function Icon({ name }) {
   );
 }
 
-function Home() {
+function Home({ usuario, onSair }) {
   const [paginaAtiva, setPaginaAtiva] = useState("Dashboard");
   const [periodo, setPeriodo] = useState("Últimos 7 dias");
   const [pesquisa, setPesquisa] = useState("");
   const [menuAberto, setMenuAberto] = useState(false);
 
-  const denunciasFiltradas = denuncias.filter((item) =>
+  const {
+    denuncias,
+    carregando,
+    erro,
+    recarregar,
+    criar,
+    alterarStatus,
+    alterarEquipe,
+  } = useDenuncias();
+
+  const resumo = useMemo(() => {
+    const dias = DIAS_PERIODO[periodo];
+    const agora = Date.now();
+    const noPeriodo = denuncias.filter(
+      (d) => agora - new Date(d.dataCriacao) <= dias * DIA_MS
+    );
+    const anterior = denuncias.filter((d) => {
+      const idade = agora - new Date(d.dataCriacao);
+      return idade > dias * DIA_MS && idade <= 2 * dias * DIA_MS;
+    });
+    const conta = (lista, status) =>
+      lista.filter((d) => d.status === status).length;
+
+    // últimos 7 dias para o gráfico de barras
+    const semana = Array.from({ length: 7 }, (_, i) => {
+      const dia = new Date();
+      dia.setHours(0, 0, 0, 0);
+      dia.setDate(dia.getDate() - (6 - i));
+      const fim = dia.getTime() + DIA_MS;
+      return {
+        rotulo: dia
+          .toLocaleDateString("pt-BR", { weekday: "short" })
+          .replace(".", ""),
+        total: denuncias.filter((d) => {
+          const t = new Date(d.dataCriacao).getTime();
+          return t >= dia.getTime() && t < fim;
+        }).length,
+      };
+    });
+
+    return {
+      total: noPeriodo.length,
+      totalVariacao: variacao(noPeriodo.length, anterior.length),
+      novas: conta(noPeriodo, "Nova"),
+      emAnalise: conta(noPeriodo, "Em análise"),
+      resolvidas: conta(noPeriodo, "Resolvida"),
+      resolvidasVariacao: variacao(
+        conta(noPeriodo, "Resolvida"),
+        conta(anterior, "Resolvida")
+      ),
+      taxa: noPeriodo.length
+        ? Math.round((conta(noPeriodo, "Resolvida") / noPeriodo.length) * 100)
+        : 0,
+      semana,
+    };
+  }, [denuncias, periodo]);
+
+  const atividades = denuncias.slice(0, 3).map((d) => ({
+    icon: d.status === "Resolvida" ? "✓" : d.status === "Em análise" ? "↻" : "＋",
+    titulo: d.status === "Nova" ? "Nova denúncia recebida" : `Denúncia ${d.status.toLowerCase()}`,
+    descricao: `${d.id} — ${d.local}`,
+    tempo: tempoRelativo(d.dataCriacao),
+  }));
+
+  const denunciasFiltradas = denuncias.slice(0, 20).filter((item) =>
     `${item.id} ${item.local} ${item.categoria} ${item.status}`
       .toLowerCase()
       .includes(pesquisa.toLowerCase())
@@ -95,6 +133,8 @@ function Home() {
         setPaginaAtiva={setPaginaAtiva}
         menuAberto={menuAberto}
         setMenuAberto={setMenuAberto}
+        usuario={usuario}
+        onSair={onSair}
       />
 
       <main className="eco-main">
@@ -104,12 +144,26 @@ function Home() {
           setPesquisa={setPesquisa}
           menuAberto={menuAberto}
           setMenuAberto={setMenuAberto}
+          usuario={usuario}
         />
 
+        {erro && (
+          <div className="eco-api-error" role="alert">
+            {erro}{" "}
+            <button onClick={recarregar}>Tentar novamente</button>
+          </div>
+        )}
+
         {paginaAtiva === "Mapa de denúncias" ? (
-          <MapPage />
+          <MapPage denuncias={denuncias} />
         ) : paginaAtiva === "Lista de denúncias" ? (
-          <ListPage />
+          <ListPage
+            denuncias={denuncias}
+            carregando={carregando}
+            onCriar={criar}
+            onAlterarStatus={alterarStatus}
+            onAlterarEquipe={alterarEquipe}
+          />
         ) : paginaAtiva === "Gestão de equipes" ? (
           <TeamsPage />
         ) : (
@@ -144,17 +198,17 @@ function Home() {
             {/* INDICADORES */}
             <section className="eco-kpi-grid">
               <StatCard
-                titulo="Novas denúncias"
-                valor="128"
+                titulo="Denúncias no período"
+                valor={String(resumo.total)}
                 icone="＋"
                 cor="green"
-                variacao="↑ 12,5%"
+                variacao={resumo.totalVariacao}
                 descricao="em relação ao período anterior"
               />
 
               <StatCard
                 titulo="Em análise"
-                valor="36"
+                valor={String(resumo.emAnalise)}
                 icone="◷"
                 cor="orange"
                 variacao="Aguardando"
@@ -164,28 +218,29 @@ function Home() {
 
               <StatCard
                 titulo="Denúncias resolvidas"
-                valor="92"
+                valor={String(resumo.resolvidas)}
                 icone="✓"
                 cor="blue"
-                variacao="↑ 8,2%"
+                variacao={resumo.resolvidasVariacao}
                 descricao="em relação ao período anterior"
               />
 
               <StatCard
-                titulo="Tempo médio de resolução"
-                valor="2,4"
-                unidade="dias"
+                titulo="Taxa de resolução"
+                valor={String(resumo.taxa)}
+                unidade="%"
                 icone="◷"
                 cor="purple"
-                variacao="↓ 15%"
-                descricao="redução no tempo médio"
+                variacao={`${resumo.novas} nova(s)`}
+                descricao="ainda sem atendimento"
+                tipoVariacao="neutral"
               />
             </section>
 
             {/* GRÁFICOS */}
             <section className="eco-charts-grid">
-              <ChartEvolution />
-              <ChartStatus />
+              <ChartEvolution dados={resumo.semana} />
+              <ChartStatus novas={resumo.novas} emAnalise={resumo.emAnalise} resolvidas={resumo.resolvidas} />
             </section>
 
             {/* DENÚNCIAS E ATIVIDADES */}
@@ -243,7 +298,7 @@ function Home() {
                       {denunciasFiltradas.length === 0 && (
                         <tr>
                           <td colSpan="5" className="eco-empty">
-                            Nenhuma denúncia encontrada.
+                            {carregando ? "Carregando..." : "Nenhuma denúncia encontrada."}
                           </td>
                         </tr>
                       )}

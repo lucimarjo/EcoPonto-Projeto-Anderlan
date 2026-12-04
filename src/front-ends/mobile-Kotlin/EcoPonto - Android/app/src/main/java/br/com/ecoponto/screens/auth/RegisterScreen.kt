@@ -36,7 +36,8 @@ import br.com.ecoponto.theme.TextSecondary
 fun RegisterScreen(
     onRegister: (String, String, String, String) -> Unit,
     onLoginClick: () -> Unit,
-    message: String? = null
+    message: String? = null,
+    loading: Boolean = false
 ) {
     // Cada campo possui seu próprio estado, preservado durante a composição da tela.
     // remember + mutableStateOf permitem que a interface acompanhe o que foi digitado.
@@ -105,6 +106,7 @@ fun RegisterScreen(
         // Envia os quatro valores para a navegação, que verifica os dados antes de prosseguir.
         Button(
             onClick = { onRegister(name.trim(), email.trim(), password, confirmPassword) },
+            enabled = !loading,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = BrightGreen)
         ) {

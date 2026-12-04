@@ -44,7 +44,8 @@ fun LoginScreen(
     onLogin: (String, String) -> Unit,
     onRegisterClick: () -> Unit,
     onRecoverClick: () -> Unit,
-    message: String? = null
+    message: String? = null,
+    loading: Boolean = false
 ) {
     // remember mantém os valores enquanto esta tela permanece na composição.
     // mutableStateOf cria estados observáveis: quando mudam, o Compose atualiza a interface.
@@ -97,10 +98,11 @@ fun LoginScreen(
         // Button executa o callback com os valores digitados; a validação fica fora da tela.
         Button(
             onClick = { onLogin(email.trim(), password) },
+            enabled = !loading,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = BrightGreen)
         ) {
-            Text("Entrar", color = TextPrimary, fontWeight = FontWeight.Bold)
+            Text(if (loading) "Entrando..." else "Entrar", color = TextPrimary, fontWeight = FontWeight.Bold)
         }
         TextButton(onClick = onRegisterClick, modifier = Modifier.fillMaxWidth()) {
             Text("Não tem uma conta? Cadastre-se", color = PaleGreen)

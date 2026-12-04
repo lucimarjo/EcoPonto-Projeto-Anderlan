@@ -1,21 +1,14 @@
 
-function ChartEvolution() {
-  const dados = [
-    ["Seg", 42],
-    ["Ter", 65],
-    ["Qua", 52],
-    ["Qui", 83],
-    ["Sex", 62],
-    ["Sáb", 95],
-    ["Dom", 72],
-  ];
+function ChartEvolution({ dados = [] }) {
+  const maximo = Math.max(4, ...dados.map((d) => d.total));
+  const escala = [1, 0.75, 0.5, 0.25, 0].map((f) => Math.round(maximo * f));
 
   return (
     <article className="eco-panel eco-evolution">
       <div className="eco-panel-heading">
         <div>
           <h2>Visão geral das denúncias</h2>
-          <p>Acompanhe a evolução das ocorrências.</p>
+          <p>Denúncias recebidas nos últimos 7 dias.</p>
         </div>
 
         <span className="eco-chart-legend">
@@ -25,11 +18,9 @@ function ChartEvolution() {
 
       <div className="eco-bar-chart">
         <div className="eco-y-labels">
-          <span>40</span>
-          <span>30</span>
-          <span>20</span>
-          <span>10</span>
-          <span>0</span>
+          {escala.map((valor, i) => (
+            <span key={i}>{valor}</span>
+          ))}
         </div>
 
         <div className="eco-chart-area">
@@ -40,15 +31,16 @@ function ChartEvolution() {
           </div>
 
           <div className="eco-bars">
-            {dados.map(([dia, altura]) => (
-              <div className="eco-bar-column" key={dia}>
+            {dados.map(({ rotulo, total }, i) => (
+              <div className="eco-bar-column" key={i}>
                 <div className="eco-bar-track">
                   <div
                     className="eco-bar"
-                    style={{ height: `${altura}%` }}
+                    style={{ height: `${(total / maximo) * 100}%` }}
+                    title={`${total} denúncia(s)`}
                   />
                 </div>
-                <span>{dia}</span>
+                <span>{rotulo}</span>
               </div>
             ))}
           </div>

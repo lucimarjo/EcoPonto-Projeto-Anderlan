@@ -3289,3 +3289,23 @@
   margin-top: 5px !important;
   min-height: 35px !important;
 }
+
+/* ERRO DE API */
+.eco-api-error {
+  margin: 16px 28px 0;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: #fff0ed;
+  color: #c34d39;
+  font-size: 12px;
+}
+
+.eco-api-error button {
+  margin-left: 8px;
+  border: 0;
+  background: none;
+  color: #c34d39;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

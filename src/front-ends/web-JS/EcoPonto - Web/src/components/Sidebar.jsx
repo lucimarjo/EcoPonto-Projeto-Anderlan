@@ -8,7 +8,14 @@ const menuItems = [
   { nome: "Gestão de equipes", icon: "♙" },
 ];
 
-function Sidebar({ paginaAtiva, setPaginaAtiva, menuAberto, setMenuAberto }) {
+function Sidebar({ paginaAtiva, setPaginaAtiva, menuAberto, setMenuAberto, usuario, onSair }) {
+  const iniciais = (usuario?.nome || "AD")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join("");
+
   return (
     <aside className={`eco-sidebar ${menuAberto ? "eco-sidebar-open" : ""}`}>
       <div className="eco-brand">
@@ -56,14 +63,22 @@ function Sidebar({ paginaAtiva, setPaginaAtiva, menuAberto, setMenuAberto }) {
         </button>
 
         <div className="eco-sidebar-profile">
-          <div className="eco-avatar">AD</div>
+          <div className="eco-avatar">{iniciais}</div>
 
           <div className="eco-profile-info">
-            <strong>Administrador</strong>
+            <strong>{usuario?.nome || "Administrador"}</strong>
             <span>Gestor do sistema</span>
           </div>
 
-          <span className="eco-profile-dots">•••</span>
+          <button
+            className="eco-profile-dots"
+            onClick={onSair}
+            title="Sair"
+            aria-label="Sair"
+            style={{ background: "none", border: 0, cursor: "pointer" }}
+          >
+            Sair
+          </button>
         </div>
       </div>
     </aside>

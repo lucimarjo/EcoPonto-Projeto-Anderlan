@@ -1,64 +1,41 @@
 
 import { useState } from "react";
 
-const registros = [
-  {
-    id: "DEN-2026-001",
-    local: "Centro",
-    categoria: "Descarte irregular",
-    prioridade: "Alta",
-    status: "Nova",
-    data: "22 set. 2026",
-    descricao: "Resíduos descartados em área próxima à via principal.",
-    x: 54,
-    y: 32,
-  },
-  {
-    id: "DEN-2026-002",
-    local: "Chã do Pilar",
-    categoria: "Acúmulo de lixo",
-    prioridade: "Média",
-    status: "Em análise",
-    data: "21 set. 2026",
-    descricao: "Acúmulo de resíduos em espaço público.",
-    x: 29,
-    y: 43,
-  },
-  {
-    id: "DEN-2026-004",
-    local: "Santa Luzia",
-    categoria: "Descarte irregular",
-    prioridade: "Baixa",
-    status: "Nova",
-    data: "20 set. 2026",
-    descricao: "Descarte de materiais em terreno aberto.",
-    x: 69,
-    y: 66,
-  },
-  {
-    id: "DEN-2026-005",
-    local: "Alto do Cruzeiro",
-    categoria: "Entulho",
-    prioridade: "Média",
-    status: "Resolvida",
-    data: "19 set. 2026",
-    descricao: "Descarte de entulho em área residencial.",
-    x: 43,
-    y: 79,
-  },
-];
+// Área exibida no mapa ilustrativo (Pilar — AL). Ajuste se a cidade mudar.
+const LIMITES = { norte: -9.585, sul: -9.62, oeste: -35.975, leste: -35.935 };
 
-function MapPage() {
+const DIAS_PERIODO = {
+  "Últimos 7 dias": 7,
+  "Últimos 30 dias": 30,
+  "Últimos 90 dias": 90,
+  "Todos os períodos": Infinity,
+};
+
+function posicao(lat, lng) {
+  const x = ((lng - LIMITES.oeste) / (LIMITES.leste - LIMITES.oeste)) * 100;
+  const y = ((LIMITES.norte - lat) / (LIMITES.norte - LIMITES.sul)) * 100;
+  const limitar = (v) => Math.min(95, Math.max(5, v));
+  return { x: limitar(x), y: limitar(y) };
+}
+
+function MapPage({ denuncias = [] }) {
   const [status, setStatus] = useState("Todos");
   const [categoria, setCategoria] = useState("Todas");
   const [prioridade, setPrioridade] = useState("Todas");
-  const [periodo, setPeriodo] = useState("Últimos 30 dias");
-  const [selecionada, setSelecionada] = useState(registros[0]);
+  const [periodo, setPeriodo] = useState("Todos os períodos");
+  const [selecionada, setSelecionada] = useState(null);
+
+  // só entram no mapa as denúncias que possuem coordenadas
+  const registros = denuncias
+    .filter((d) => d.latitude != null && d.longitude != null)
+    .map((d) => ({ ...d, ...posicao(d.latitude, d.longitude) }));
+  const semCoordenadas = denuncias.length - registros.length;
 
   const registrosFiltrados = registros.filter((item) => (
     (status === "Todos" || item.status === status) &&
     (categoria === "Todas" || item.categoria === categoria) &&
-    (prioridade === "Todas" || item.prioridade === prioridade)
+    (prioridade === "Todas" || item.prioridade === prioridade) &&
+    Date.now() - new Date(item.dataCriacao) <= DIAS_PERIODO[periodo] * 86400000
   ));
 
   const registroSelecionado = registrosFiltrados.find(
@@ -73,8 +50,8 @@ function MapPage() {
     setStatus("Todos");
     setCategoria("Todas");
     setPrioridade("Todas");
-    setPeriodo("Últimos 30 dias");
-    setSelecionada(registros[0]);
+    setPeriodo("Todos os períodos");
+    setSelecionada(null);
   }
 
   return (
@@ -84,7 +61,7 @@ function MapPage() {
           <span className="eco-eyebrow">LOCALIZAÇÃO E MONITORAMENTO</span>
           <h1>Mapa de denúncias</h1>
           <p>
-            Visualize a distribuição geográfica dos registros recentes em Pilar.
+            Visualize a distribuição geográfica das denúncias que possuem coordenadas.
           </p>
         </div>
       </section>
@@ -107,6 +84,9 @@ function MapPage() {
             <option>Descarte irregular</option>
             <option>Acúmulo de lixo</option>
             <option>Entulho</option>
+            <option>Queimada</option>
+            <option>Poluição</option>
+            <option>Outro</option>
           </select>
         </label>
 
@@ -143,7 +123,10 @@ function MapPage() {
           <div className="eco-map-topline">
             <div>
               <strong>Distribuição geográfica</strong>
-              <span>{registrosFiltrados.length} registros encontrados</span>
+              <span>
+                {registrosFiltrados.length} registros encontrados
+                {semCoordenadas > 0 && ` · ${semCoordenadas} sem coordenadas`}
+              </span>
             </div>
 
             <span className="eco-map-location">⌖ Pilar — AL</span>
@@ -179,7 +162,7 @@ function MapPage() {
 
             {registrosFiltrados.map((item) => (
               <button
-                key={item.id}
+                key={item.apiId}
                 className={`eco-map-marker marker-${item.prioridade.toLowerCase()} ${
                   selecionada?.id === item.id ? "marker-selected" : ""
                 }`}
@@ -251,7 +234,7 @@ function MapPage() {
           <div className="eco-map-record-list">
             {registrosFiltrados.map((item) => (
               <button
-                key={item.id}
+                key={item.apiId}
                 className={`eco-map-record ${
                   selecionada?.id === item.id ? "record-active" : ""
                 }`}

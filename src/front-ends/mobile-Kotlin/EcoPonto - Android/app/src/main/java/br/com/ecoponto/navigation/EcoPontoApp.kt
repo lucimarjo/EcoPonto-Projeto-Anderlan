@@ -34,6 +34,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -61,26 +65,86 @@ private enum class AuthScreen { LOGIN, REGISTER, RECOVER }
 @Composable
 // Componente principal que mantém a aba selecionada, os dados temporários de denúncias e os diálogos, além de montar a navegação inferior.
 fun EcoPontoApp() {
-    // Estados temporários de autenticação. Serão substituídos pela integração com a API.
+    // Cliente da API e sessão (token JWT guardado no aparelho).
+    val context = LocalContext.current
+    val session = remember { SessionStore(context) }
+    val api = remember { EcoApi(session) }
+    val scope = rememberCoroutineScope()
+
     var authScreen by remember { mutableStateOf(AuthScreen.LOGIN) }
     var isAuthenticated by remember { mutableStateOf(false) }
-    var registeredName by remember { mutableStateOf("") }
-    var registeredEmail by remember { mutableStateOf("") }
-    var registeredPassword by remember { mutableStateOf("") }
+    var userName by remember { mutableStateOf("") }
+    var userEmail by remember { mutableStateOf("") }
     var authMessage by remember { mutableStateOf<String?>(null) }
+    var authLoading by remember { mutableStateOf(false) }
+    // true enquanto confirmamos na API o token que já estava salvo.
+    var checkingSession by remember { mutableStateOf(session.token != null) }
+
+    var reports by remember { mutableStateOf<List<DemoReport>>(emptyList()) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var creatingReport by remember { mutableStateOf(false) }
+
+    fun endSession() {
+        api.sair()
+        reports = emptyList()
+        userName = ""
+        userEmail = ""
+        authMessage = null
+        authScreen = AuthScreen.LOGIN
+        isAuthenticated = false
+    }
+
+    // Trata erros da API; 401 significa sessão expirada.
+    fun handleError(e: ApiException, onMessage: (String) -> Unit) {
+        if (e.status == 401 && isAuthenticated) {
+            endSession()
+            authMessage = "Sua sessão expirou. Entre novamente."
+        } else {
+            onMessage(e.message ?: "Erro inesperado.")
+        }
+    }
+
+    // Restaura a sessão salva ao abrir o app.
+    LaunchedEffect(Unit) {
+        if (session.token == null) return@LaunchedEffect
+        try {
+            val user = api.usuarioAtual()
+            userName = user.nome
+            userEmail = user.email
+            isAuthenticated = true
+        } catch (e: ApiException) {
+            // token inválido/expirado: volta para o login. Sem rede: mantém o token para a próxima tentativa.
+            if (e.status == 401) api.sair()
+        } finally {
+            checkingSession = false
+        }
+    }
+
+    // Enquanto confirma o token, não pisca a tela de login (a splash cobre este intervalo).
+    if (checkingSession) return
 
     // Antes de acessar as abas principais, o usuário precisa entrar ou criar uma conta.
     if (!isAuthenticated) {
         when (authScreen) {
             AuthScreen.LOGIN -> LoginScreen(
                 onLogin = { email, password ->
-                    authMessage = when {
-                        registeredEmail.isBlank() -> "Cadastre uma conta antes de entrar."
-                        email.equals(registeredEmail, ignoreCase = true) && password == registeredPassword -> {
-                            isAuthenticated = true
-                            null
+                    if (email.isBlank() || password.isBlank()) {
+                        authMessage = "Informe e-mail e senha."
+                    } else if (!authLoading) {
+                        authLoading = true
+                        authMessage = null
+                        scope.launch {
+                            try {
+                                val user = api.login(email, password)
+                                userName = user.nome
+                                userEmail = user.email
+                                isAuthenticated = true
+                            } catch (e: ApiException) {
+                                authMessage = if (e.status == 401) "E-mail ou senha incorretos." else e.message
+                            } finally {
+                                authLoading = false
+                            }
                         }
-                        else -> "E-mail ou senha incorretos."
                     }
                 },
                 onRegisterClick = {
@@ -91,22 +155,33 @@ fun EcoPontoApp() {
                     authMessage = null
                     authScreen = AuthScreen.RECOVER
                 },
-                message = authMessage
+                message = authMessage,
+                loading = authLoading
             )
             AuthScreen.REGISTER -> RegisterScreen(
                 onRegister = { name, email, password, confirmPassword ->
-                    authMessage = when {
+                    val error = when {
                         name.isBlank() -> "Informe seu nome."
                         !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() -> "Informe um e-mail válido."
-                        password.length < 6 -> "A senha deve ter pelo menos 6 caracteres."
+                        password.length < 8 -> "A senha deve ter pelo menos 8 caracteres."
                         password != confirmPassword -> "As senhas não coincidem."
-                        email.equals(registeredEmail, ignoreCase = true) -> "Este e-mail já foi cadastrado."
-                        else -> {
-                            registeredName = name
-                            registeredEmail = email
-                            registeredPassword = password
-                            authScreen = AuthScreen.LOGIN
-                            "Cadastro concluído. Agora entre com seus dados."
+                        else -> null
+                    }
+                    if (error != null) {
+                        authMessage = error
+                    } else if (!authLoading) {
+                        authLoading = true
+                        authMessage = null
+                        scope.launch {
+                            try {
+                                api.cadastrar(name, email, password)
+                                authScreen = AuthScreen.LOGIN
+                                authMessage = "Cadastro concluído. Agora entre com seus dados."
+                            } catch (e: ApiException) {
+                                authMessage = e.message
+                            } finally {
+                                authLoading = false
+                            }
                         }
                     }
                 },
@@ -114,12 +189,13 @@ fun EcoPontoApp() {
                     authMessage = null
                     authScreen = AuthScreen.LOGIN
                 },
-                message = authMessage
+                message = authMessage,
+                loading = authLoading
             )
             AuthScreen.RECOVER -> RecoverPasswordScreen(
                 onSubmit = { email ->
                     authMessage = if (android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-                        "A recuperação será habilitada quando a API estiver integrada."
+                        "A recuperação de senha ainda não está disponível. Procure a administração."
                     } else {
                         "Informe um e-mail válido."
                     }
@@ -138,10 +214,6 @@ fun EcoPontoApp() {
     // remember mantém esse estado durante as recomposições; mutableStateOf avisa o Compose quando ele muda.
     // by permite ler e atualizar o estado diretamente pela variável.
     var selectedTab by remember { mutableStateOf(AppTab.HOME) }
-    // Estado da interface: reports guarda um valor que pode mudar durante o uso da tela.
-    // remember mantém esse estado durante as recomposições; mutableStateOf avisa o Compose quando ele muda.
-    // by permite ler e atualizar o estado diretamente pela variável.
-    var reports by remember { mutableStateOf(initialReports) }
     // Estado da interface: showCreateReport guarda um valor que pode mudar durante o uso da tela.
     // remember mantém esse estado durante as recomposições; mutableStateOf avisa o Compose quando ele muda.
     // by permite ler e atualizar o estado diretamente pela variável.
@@ -150,10 +222,17 @@ fun EcoPontoApp() {
     // remember preserva o valor durante recomposições e mutableStateOf notifica o Compose quando ele é alterado.
     // by permite ler e atualizar esse estado diretamente pela variável.
     var selectedReport by remember { mutableStateOf<DemoReport?>(null) }
-    // Estado da interface: notice guarda uma informação que pode mudar durante a interação.
-    // remember preserva o valor durante recomposições e mutableStateOf notifica o Compose quando ele é alterado.
-    // by permite ler e atualizar esse estado diretamente pela variável.
-    var notice by remember { mutableStateOf<String?>(null) }
+
+    // Carrega as denúncias do usuário ao entrar e sempre que ele abre Início ou Denúncias.
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == AppTab.HOME || selectedTab == AppTab.REPORTS) {
+            try {
+                reports = api.minhasDenuncias()
+            } catch (e: ApiException) {
+                handleError(e) { notice = "Não foi possível carregar suas denúncias: $it" }
+            }
+        }
+    }
 
     // A tela principal aparece gradualmente depois que o login é concluído.
     AnimatedVisibility(
@@ -199,13 +278,13 @@ fun EcoPontoApp() {
             // Exibe somente a tela correspondente à aba selecionada.
             when (selectedTab) {
                 AppTab.HOME -> HomePage(
-                    userName = registeredName.substringBefore(" ").ifBlank { registeredName },
+                    userName = userName.substringBefore(" ").ifBlank { userName },
                     reports = reports,
                     onOpenMap = { selectedTab = AppTab.MAP },
                     onOpenReports = { selectedTab = AppTab.REPORTS },
                     onOpenProfile = { selectedTab = AppTab.PROFILE },
                     onSelectReport = { selectedReport = it },
-                    onNotificationClick = { notice = "Você não tem novas notificações nesta demonstração." }
+                    onNotificationClick = { notice = "Você não tem novas notificações." }
                 )
                 AppTab.MAP -> MapPage()
                 AppTab.REPORTS -> ReportsPage(
@@ -214,16 +293,10 @@ fun EcoPontoApp() {
                     onSelectReport = { selectedReport = it }
                 )
                 AppTab.PROFILE -> ProfilePage(
-                    userName = registeredName,
-                    userEmail = registeredEmail,
+                    userName = userName,
+                    userEmail = userEmail,
                     onAction = { notice = it },
-                    onLogout = {
-                        // Encerra apenas a sessão. Os dados registrados continuam em memória,
-                        // permitindo que a pessoa entre novamente sem refazer o cadastro.
-                        authMessage = null
-                        authScreen = AuthScreen.LOGIN
-                        isAuthenticated = false
-                    }
+                    onLogout = { endSession() }
                 )
             }
         }
@@ -235,20 +308,27 @@ fun EcoPontoApp() {
         CreateReportDialog(
             onDismiss = { showCreateReport = false },
             onCreate = { title, description, category, address ->
-                // Cria um novo objeto de denúncia com os dados enviados pelo formulário.
-                val newReport = DemoReport(
-                    id = (reports.maxOfOrNull { it.id } ?: 1042) + 1,
-                    title = title,
-                    description = description,
-                    category = category,
-                    address = address.ifBlank { "Local não informado" },
-                    status = "Pendente",
-                    date = "Agora"
-                )
-                reports = listOf(newReport) + reports
-                showCreateReport = false
-                selectedTab = AppTab.REPORTS
-                notice = "Denúncia adicionada à demonstração. Nenhum dado foi enviado."
+                if (!creatingReport) {
+                    creatingReport = true
+                    scope.launch {
+                        try {
+                            val created = api.criarDenuncia(
+                                title,
+                                description,
+                                category,
+                                address.ifBlank { "Local não informado" }
+                            )
+                            reports = listOf(created) + reports
+                            showCreateReport = false
+                            selectedTab = AppTab.REPORTS
+                            notice = "Denúncia enviada com sucesso."
+                        } catch (e: ApiException) {
+                            handleError(e) { notice = it }
+                        } finally {
+                            creatingReport = false
+                        }
+                    }
+                }
             }
         )
     }

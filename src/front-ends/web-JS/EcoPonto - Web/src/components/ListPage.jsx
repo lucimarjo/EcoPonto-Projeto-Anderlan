@@ -1,69 +1,6 @@
 
 import { useMemo, useState } from "react";
-
-const DENUNCIAS_INICIAIS = [
-  {
-    id: "DEN-2026-001",
-    local: "Centro — Rua Principal",
-    categoria: "Descarte irregular",
-    data: "06/11/2026",
-    prioridade: "Alta",
-    status: "Nova",
-    responsavel: "Equipe Centro",
-    descricao: "Resíduos descartados em área próxima à via principal.",
-  },
-  {
-    id: "DEN-2026-002",
-    local: "Bairro São José",
-    categoria: "Acúmulo de lixo",
-    data: "05/11/2026",
-    prioridade: "Média",
-    status: "Em análise",
-    responsavel: "Equipe Norte",
-    descricao:
-      "Moradores relatam atraso na rota de coleta seletiva e presença de materiais recicláveis acumulados na calçada.",
-  },
-  {
-    id: "DEN-2026-003",
-    local: "Praça da Matriz",
-    categoria: "Entulho",
-    data: "05/11/2026",
-    prioridade: "Baixa",
-    status: "Resolvida",
-    responsavel: "Equipe Centro",
-    descricao: "Entulho recolhido pela equipe responsável.",
-  },
-  {
-    id: "DEN-2026-004",
-    local: "Rua das Flores",
-    categoria: "Descarte irregular",
-    data: "04/11/2026",
-    prioridade: "Alta",
-    status: "Em análise",
-    responsavel: "Equipe Sul",
-    descricao: "Descarte de materiais em calçada pública.",
-  },
-  {
-    id: "DEN-2026-005",
-    local: "Bairro Vila Nova",
-    categoria: "Queimada",
-    data: "03/11/2026",
-    prioridade: "Alta",
-    status: "Nova",
-    responsavel: "Não atribuído",
-    descricao: "Relato de queimada em terreno próximo às residências.",
-  },
-  {
-    id: "DEN-2026-006",
-    local: "Avenida Central",
-    categoria: "Poluição",
-    data: "02/11/2026",
-    prioridade: "Média",
-    status: "Arquivada",
-    responsavel: "Equipe Centro",
-    descricao: "Ocorrência analisada e arquivada.",
-  },
-];
+import { SEM_EQUIPE } from "../services/denuncias";
 
 const EQUIPES = [
   "Equipe Centro",
@@ -77,97 +14,86 @@ function Icon({ children }) {
   return <span className="detail-icon">{children}</span>;
 }
 
-function DetalhesDenuncia({ denuncia, onVoltar, onAtualizar }) {
-  const [status, setStatus] = useState(denuncia.status);
-  const [equipe, setEquipe] = useState(denuncia.responsavel);
+function DetalhesDenuncia({ denuncia, onVoltar, onAlterarStatus, onAlterarEquipe }) {
   const [observacao, setObservacao] = useState("");
   const [observacoes, setObservacoes] = useState([]);
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
 
-  const [historico, setHistorico] = useState([
+  // status e equipe vêm da API (via props); o resto é apenas registro local
+  const status = denuncia.status;
+  const equipe = denuncia.responsavel;
+
+  const [eventosLocais, setEventosLocais] = useState([]);
+
+  const historico = [
     {
       titulo: "Denúncia recebida",
-      descricao: "Registro encaminhado pelos canais oficiais do EcoPonto.",
-      data: "05 nov. 2026 · 09:42",
-      concluido: true,
-    },
-    {
-      titulo: "Triagem realizada",
-      descricao: "Categoria e prioridade confirmadas pela central.",
-      data: "05 nov. 2026 · 10:06",
+      descricao: `Registrada por ${denuncia.autor || "usuário"} pelos canais oficiais do EcoPonto.`,
+      data: new Date(denuncia.dataCriacao).toLocaleString("pt-BR"),
       concluido: true,
     },
     {
       titulo: "Em análise",
       descricao: "Acompanhamento pela equipe responsável.",
-      data: "Em andamento",
-      concluido: status === "Em análise",
+      data: status === "Nova" ? "Aguardando" : "Iniciada",
+      concluido: status === "Em análise" || status === "Resolvida",
     },
     {
       titulo: "Resolução",
       descricao: "Conclusão do atendimento da ocorrência.",
-      data: "Aguardando conclusão",
+      data: status === "Resolvida" ? "Concluída" : "Aguardando conclusão",
       concluido: status === "Resolvida",
     },
-  ]);
+    ...eventosLocais,
+  ];
+
+  async function executar(acao, evento) {
+    setErro("");
+    setSalvando(true);
+    try {
+      await acao();
+      setEventosLocais((anterior) => [
+        ...anterior,
+        { ...evento, data: new Date().toLocaleString("pt-BR"), concluido: true },
+      ]);
+    } catch (e) {
+      setErro(e.message);
+    } finally {
+      setSalvando(false);
+    }
+  }
 
   function atualizarStatus(novoStatus) {
-    setStatus(novoStatus);
-    onAtualizar(denuncia.id, {
-      status: novoStatus,
-      responsavel: equipe,
+    return executar(() => onAlterarStatus(denuncia, novoStatus), {
+      titulo: `Status atualizado: ${novoStatus}`,
+      descricao: "Atualização realizada pelo administrador.",
     });
-
-    setHistorico((anterior) => [
-      ...anterior,
-      {
-        titulo: `Status atualizado: ${novoStatus}`,
-        descricao: "Atualização realizada pelo administrador.",
-        data: new Date().toLocaleString("pt-BR"),
-        concluido: true,
-      },
-    ]);
   }
 
   function assumirDenuncia() {
     const novaEquipe = "Equipe Centro";
-    setEquipe(novaEquipe);
-    onAtualizar(denuncia.id, {
-      responsavel: novaEquipe,
-      status: status === "Nova" ? "Em análise" : status,
-    });
-
-    if (status === "Nova") {
-      setStatus("Em análise");
-    }
-
-    setHistorico((anterior) => [
-      ...anterior,
+    return executar(
+      async () => {
+        await onAlterarEquipe(denuncia, novaEquipe);
+        if (status === "Nova") await onAlterarStatus(denuncia, "Em análise");
+      },
       {
         titulo: "Equipe assumiu a denúncia",
         descricao: `${novaEquipe} ficou responsável pelo atendimento.`,
-        data: new Date().toLocaleString("pt-BR"),
-        concluido: true,
-      },
-    ]);
+      }
+    );
   }
 
   function atribuirEquipe(event) {
     const novaEquipe = event.target.value;
-    setEquipe(novaEquipe);
-
-    onAtualizar(denuncia.id, {
-      responsavel: novaEquipe,
+    return executar(() => onAlterarEquipe(denuncia, novaEquipe), {
+      titulo: "Equipe responsável atualizada",
+      descricao:
+        novaEquipe === SEM_EQUIPE
+          ? "Atribuição removida."
+          : `Ocorrência atribuída à ${novaEquipe}.`,
     });
-
-    setHistorico((anterior) => [
-      ...anterior,
-      {
-        titulo: "Equipe responsável atualizada",
-        descricao: `Ocorrência atribuída à ${novaEquipe}.`,
-        data: new Date().toLocaleString("pt-BR"),
-        concluido: true,
-      },
-    ]);
   }
 
   function adicionarObservacao(event) {
@@ -571,6 +497,12 @@ function DetalhesDenuncia({ denuncia, onVoltar, onAtualizar }) {
         ← Voltar para lista de denúncias
       </button>
 
+      {erro && (
+        <p className="eco-api-error" style={{ margin: "0 0 14px" }} role="alert">
+          {erro}
+        </p>
+      )}
+
       <header className="detail-header">
         <div className="detail-title-area">
           <h1>{denuncia.id}</h1>
@@ -590,12 +522,13 @@ function DetalhesDenuncia({ denuncia, onVoltar, onAtualizar }) {
         </div>
 
         <div className="detail-actions">
-          <button className="detail-button" onClick={assumirDenuncia}>
+          <button className="detail-button" onClick={assumirDenuncia} disabled={salvando}>
             Atribuir equipe
           </button>
 
           <button
             className="detail-button primary"
+            disabled={salvando}
             onClick={() =>
               atualizarStatus(
                 status === "Resolvida" ? "Em análise" : "Resolvida"
@@ -639,6 +572,10 @@ function DetalhesDenuncia({ denuncia, onVoltar, onAtualizar }) {
           <article className="detail-card">
             <h2><Icon>✎</Icon> Observações internas</h2>
 
+            <p style={{ marginBottom: 8, fontSize: 10 }}>
+              Anotações ficam apenas nesta tela (ainda não são salvas na API).
+            </p>
+
             {observacoes.length === 0 && (
               <p>Ainda não há observações operacionais registradas.</p>
             )}
@@ -666,10 +603,22 @@ function DetalhesDenuncia({ denuncia, onVoltar, onAtualizar }) {
           <article className="detail-card">
             <h2><Icon>⌖</Icon> Localização</h2>
             <p className="detail-location">{denuncia.local}</p>
-            <p>Chã do Pilar · Pilar, AL</p>
             <div className="detail-map" />
             <p style={{ marginTop: 9, fontSize: 10 }}>
-              Localização ilustrativa. Coordenadas reais ainda não cadastradas.
+              {denuncia.latitude != null && denuncia.longitude != null ? (
+                <>
+                  Coordenadas: {denuncia.latitude}, {denuncia.longitude} ·{" "}
+                  <a
+                    href={`https://www.openstreetmap.org/?mlat=${denuncia.latitude}&mlon=${denuncia.longitude}#map=17/${denuncia.latitude}/${denuncia.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    ver no OpenStreetMap
+                  </a>
+                </>
+              ) : (
+                "Esta denúncia foi registrada sem coordenadas."
+              )}
             </p>
           </article>
 
@@ -697,8 +646,9 @@ function DetalhesDenuncia({ denuncia, onVoltar, onAtualizar }) {
               className="detail-team-select"
               value={equipe}
               onChange={atribuirEquipe}
+              disabled={salvando}
             >
-              <option>Não atribuído</option>
+              <option>{SEM_EQUIPE}</option>
               {EQUIPES.map((item) => (
                 <option key={item}>{item}</option>
               ))}
@@ -730,11 +680,11 @@ function DetalhesDenuncia({ denuncia, onVoltar, onAtualizar }) {
               className="detail-status-select"
               value={status}
               onChange={(event) => atualizarStatus(event.target.value)}
+              disabled={salvando}
             >
               <option>Nova</option>
               <option>Em análise</option>
               <option>Resolvida</option>
-              <option>Arquivada</option>
             </select>
           </article>
         </aside>
@@ -743,8 +693,9 @@ function DetalhesDenuncia({ denuncia, onVoltar, onAtualizar }) {
   );
 }
 
-function ListPage() {
-  const [denuncias, setDenuncias] = useState(DENUNCIAS_INICIAIS);
+function ListPage({ denuncias, carregando, onCriar, onAlterarStatus, onAlterarEquipe }) {
+  const [erroCriar, setErroCriar] = useState("");
+  const [criando, setCriando] = useState(false);
   const [pesquisa, setPesquisa] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("Todos");
   const [filtroPrioridade, setFiltroPrioridade] = useState("Todas");
@@ -782,50 +733,39 @@ function ListPage() {
     });
   }, [denuncias, pesquisa, filtroStatus, filtroPrioridade]);
 
-  function cadastrarDenuncia(event) {
+  async function cadastrarDenuncia(event) {
     event.preventDefault();
+    setErroCriar("");
+    setCriando(true);
 
-    const nova = {
-      id: `DEN-2026-${String(denuncias.length + 1).padStart(3, "0")}`,
-      local: novaDenuncia.local,
-      categoria: novaDenuncia.categoria,
-      prioridade: novaDenuncia.prioridade,
-      descricao: novaDenuncia.descricao,
-      data: new Date().toLocaleDateString("pt-BR"),
-      status: "Nova",
-      responsavel: "Não atribuído",
-    };
+    try {
+      await onCriar(novaDenuncia);
 
-    setDenuncias((anterior) => [nova, ...anterior]);
+      setNovaDenuncia({
+        local: "",
+        categoria: "Descarte irregular",
+        prioridade: "Média",
+        descricao: "",
+      });
 
-    setNovaDenuncia({
-      local: "",
-      categoria: "Descarte irregular",
-      prioridade: "Média",
-      descricao: "",
-    });
-
-    setModalNova(false);
-  }
-
-  function atualizarDenuncia(id, alteracoes) {
-    setDenuncias((anterior) =>
-      anterior.map((item) =>
-        item.id === id ? { ...item, ...alteracoes } : item
-      )
-    );
-
-    setSelecionada((anterior) =>
-      anterior?.id === id ? { ...anterior, ...alteracoes } : anterior
-    );
+      setModalNova(false);
+    } catch (e) {
+      setErroCriar(e.message);
+    } finally {
+      setCriando(false);
+    }
   }
 
   if (selecionada) {
     return (
       <DetalhesDenuncia
-        denuncia={selecionada}
+        // sempre usa a versão mais recente vinda da API
+        denuncia={
+          denuncias.find((d) => d.apiId === selecionada.apiId) || selecionada
+        }
         onVoltar={() => setSelecionada(null)}
-        onAtualizar={atualizarDenuncia}
+        onAlterarStatus={onAlterarStatus}
+        onAlterarEquipe={onAlterarEquipe}
       />
     );
   }
@@ -1236,7 +1176,6 @@ function ListPage() {
           <option>Nova</option>
           <option>Em análise</option>
           <option>Resolvida</option>
-          <option>Arquivada</option>
         </select>
 
         <select
@@ -1281,7 +1220,7 @@ function ListPage() {
 
             <tbody>
               {denunciasFiltradas.map((item) => (
-                <tr key={item.id}>
+                <tr key={item.apiId}>
                   <td><span className="eco-list-id">{item.id}</span></td>
                   <td>{item.local}</td>
                   <td>{item.categoria}</td>
@@ -1310,7 +1249,9 @@ function ListPage() {
               {denunciasFiltradas.length === 0 && (
                 <tr>
                   <td colSpan="7" className="eco-list-empty">
-                    Nenhuma denúncia encontrada com esses filtros.
+                    {carregando
+                      ? "Carregando..."
+                      : "Nenhuma denúncia encontrada com esses filtros."}
                   </td>
                 </tr>
               )}
@@ -1390,6 +1331,12 @@ function ListPage() {
               placeholder="Descreva a ocorrência..."
             />
 
+            {erroCriar && (
+              <p className="eco-api-error" style={{ margin: 0 }} role="alert">
+                {erroCriar}
+              </p>
+            )}
+
             <div className="eco-list-modal-actions">
               <button
                 type="button"
@@ -1399,8 +1346,8 @@ function ListPage() {
                 Cancelar
               </button>
 
-              <button type="submit" className="eco-list-primary">
-                Cadastrar denúncia
+              <button type="submit" className="eco-list-primary" disabled={criando}>
+                {criando ? "Salvando..." : "Cadastrar denúncia"}
               </button>
             </div>
           </form>
